@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart City Reporter - Report Community Issues</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .hero-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 100px 0;
+        }
+        .feature-card {
+            transition: transform 0.3s ease;
+        }
+        .feature-card:hover {
+            transform: translateY(-5px);
+        }
+        .stats-section {
+            background: #f8f9fa;
+            padding: 60px 0;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-city me-2"></i>Smart City Reporter
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <div class="navbar-nav ms-auto">
+                    <a class="nav-link active" href="/">Home</a>
+                    <a class="nav-link" href="/submit">Report Issue</a>
+                    <a class="nav-link" href="/reports">View Reports</a>
+                    <a class="nav-link" href="/admin">Admin</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <section class="hero-section">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col-lg-6">
+                    <h1 class="display-4 fw-bold mb-4">Make Your City Better</h1>
+                    <p class="lead mb-4">
+                        Report community issues like potholes, broken streetlights, and litter.
+                        Help your local government prioritize and fix problems faster.
+                    </p>
+                    <div class="d-flex gap-3">
+                        <a href="/submit" class="btn btn-light btn-lg">
+                            <i class="fas fa-plus me-2"></i>Report an Issue
+                        </a>
+                        <a href="/reports" class="btn btn-outline-light btn-lg">
+                            <i class="fas fa-list me-2"></i>View Reports
+                        </a>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <img src="https://via.placeholder.com/600x400/4a5568/ffffff?text=Smart+City" class="img-fluid rounded shadow" alt="Smart City">
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="py-5">
+        <div class="container">
+            <div class="row text-center mb-5">
+                <div class="col">
+                    <h2 class="display-5">How It Works</h2>
+                    <p class="lead text-muted">Simple steps to improve your community</p>
+                </div>
+            </div>
+            <div class="row g-4">
+                <div class="col-md-4">
+                    <div class="card feature-card h-100 border-0 shadow-sm">
+                        <div class="card-body text-center p-4">
+                            <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
+                                <i class="fas fa-camera fa-2x"></i>
+                            </div>
+                            <h5 class="card-title">1. Report</h5>
+                            <p class="card-text">Take a photo and describe the issue with location details</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card feature-card h-100 border-0 shadow-sm">
+                        <div class="card-body text-center p-4">
+                            <div class="bg-success text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
+                                <i class="fas fa-share fa-2x"></i>
+                            </div>
+                            <h5 class="card-title">2. Share</h5>
+                            <p class="card-text">Your report is shared with the community and local authorities</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card feature-card h-100 border-0 shadow-sm">
+                        <div class="card-body text-center p-4">
+                            <div class="bg-info text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
+                                <i class="fas fa-tools fa-2x"></i>
+                            </div>
+                            <h5 class="card-title">3. Fix</h5>
+                            <p class="card-text">Track progress as issues get resolved and improvements are made</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="stats-section">
+        <div class="container">
+            <div class="row text-center">
+                <div class="col-md-3">
+                    <div class="h1 text-primary mb-2">24/7</div>
+                    <p class="mb-0">Available anytime</p>
+                </div>
+                <div class="col-md-3">
+                    <div class="h1 text-success mb-2">Fast</div>
+                    <p class="mb-0">Quick reporting</p>
+                </div>
+                <div class="col-md-3">
+                    <div class="h1 text-info mb-2">Free</div>
+                    <p class="mb-0">No cost to use</p>
+                </div>
+                <div class="col-md-3">
+                    <div class="h1 text-warning mb-2">Impact</div>
+                    <p class="mb-0">Real change</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="bg-dark text-white py-4">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-6">
+                    <h5>Smart City Reporter</h5>
+                    <p>Empowering communities to create better cities together.</p>
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <h5>Quick Links</h5>
+                    <div class="d-flex flex-column flex-md-row gap-2 justify-content-md-end">
+                        <a href="/submit" class="text-white text-decoration-none">Report Issue</a>
+                        <a href="/reports" class="text-white text-decoration-none">View Reports</a>
+                        <a href="/admin" class="text-white text-decoration-none">Admin Panel</a>
+                    </div>
+                </div>
+            </div>
+            <hr>
+            <div class="text-center">
+                <small>&copy; 2024 Smart City Reporter. Making communities better, one report at a time.</small>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

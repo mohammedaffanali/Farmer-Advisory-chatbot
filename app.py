@@ -1,68 +1,22 @@
-# filepath: app.py
+# Smart City Issue Reporter App
 import os
 import sqlite3
-import json
-import requests
-import io
-import base64
 from datetime import datetime
-from flask import Flask, render_template, request, jsonify, Response, send_from_directory
+from flask import Flask, render_template, request, redirect, url_for, flash, send_from_directory
 from werkzeug.utils import secure_filename
-import whisper
-import numpy as np
-from PIL import Image
-import matplotlib.pyplot as plt
-import pandas as pd
-from geopy.geocoders import Nominatim
+import secrets
 
-# Optional imports
-try:
-    import openai
-except ImportError:
-    openai = None
-
-try:
-    import google.generativeai as genai
-    from google.generativeai.types import HarmCategory, HarmBlockThreshold
-except ImportError:
-    genai = None
-
-try:
-    import speech_recognition as sr
-except ImportError:
-    sr = None
-
-try:
-    import pyttsx3
-except ImportError:
-    pyttsx3 = None
-
-app = Flask(__name__, static_url_path='/static', static_folder='static')
+app = Flask(__name__)
+app.config['SECRET_KEY'] = secrets.token_hex(16)
 app.config['UPLOAD_FOLDER'] = 'uploads'
-app.config['AUDIO_FOLDER'] = 'static/audio'
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max upload
 
-# Load Whisper model for audio transcription
-whisper_model = whisper.load_model("base")
+# Simple admin authentication (in production, use proper authentication)
+ADMIN_USERNAME = os.getenv('ADMIN_USERNAME', 'admin')
+ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD', 'admin123')
 
-# API keys from environment
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-WEATHER_API_KEY = os.getenv("WEATHER_API_KEY", "demo_key")  # Default to demo key if not provided
-
-if OPENAI_API_KEY and openai:
-    openai.api_key = OPENAI_API_KEY
-
-if GEMINI_API_KEY and genai:
-    genai.configure(api_key=GEMINI_API_KEY)
-    
-# Configure Gemini safety settings
-safety_settings = [
-    {"category": HarmCategory.HARM_CATEGORY_HARASSMENT, "threshold": HarmBlockThreshold.BLOCK_NONE},
-    {"category": HarmCategory.HARM_CATEGORY_HATE_SPEECH, "threshold": HarmBlockThreshold.BLOCK_NONE},
-    {"category": HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, "threshold": HarmBlockThreshold.BLOCK_NONE},
-    {"category": HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, "threshold": HarmBlockThreshold.BLOCK_NONE},
-]
+# Ensure upload directory exists
+os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 # --- Image Analysis with Gemini ---
 def analyze_image(image_path):
     print(f"Starting image analysis for: {image_path}")
@@ -593,43 +547,30 @@ def init_db():
     conn.commit()
     conn.close()
 
-def save_to_db(question: str, response: str, query_type: str = "general"):
-    conn = sqlite3.connect("queries.db")
+def save_report(category: str, description: str, location: str, photo_path: str = None):
+    conn = sqlite3.connect("reports.db")
     c = conn.cursor()
-    c.execute("INSERT INTO queries (question, response, query_type) VALUES (?, ?, ?)", 
-              (question, response, query_type))
+    c.execute("INSERT INTO reports (category, description, location, photo_path) VALUES (?, ?, ?, ?)",
+              (category, description, location, photo_path))
     conn.commit()
     conn.close()
-    
-def save_image_analysis(image_path: str, analysis_result: str):
-    conn = sqlite3.connect("queries.db")
+
+def get_reports(status_filter=None):
+    conn = sqlite3.connect("reports.db")
     c = conn.cursor()
-    c.execute("INSERT INTO image_analysis (image_path, analysis_result) VALUES (?, ?)", 
-              (image_path, analysis_result))
-    conn.commit()
+    if status_filter:
+        c.execute("SELECT * FROM reports WHERE status = ? ORDER BY created_at DESC", (status_filter,))
+    else:
+        c.execute("SELECT * FROM reports ORDER BY created_at DESC")
+    reports = c.fetchall()
     conn.close()
-    
-def save_weather_forecast(location: str, forecast_data: str):
-    conn = sqlite3.connect("queries.db")
+    return reports
+
+def update_report_status(report_id: int, status: str):
+    conn = sqlite3.connect("reports.db")
     c = conn.cursor()
-    c.execute("INSERT INTO weather_forecasts (location, forecast_data) VALUES (?, ?)", 
-              (location, forecast_data))
-    conn.commit()
-    conn.close()
-    
-def save_market_price(crop_name: str, price_data: str):
-    conn = sqlite3.connect("queries.db")
-    c = conn.cursor()
-    c.execute("INSERT INTO market_prices (crop_name, price_data) VALUES (?, ?)", 
-              (crop_name, price_data))
-    conn.commit()
-    conn.close()
-    
-def save_seasonal_crops_advice(region: str, season: str, advice: str):
-    conn = sqlite3.connect("queries.db")
-    c = conn.cursor()
-    c.execute("INSERT INTO seasonal_crops (region, season, advice) VALUES (?, ?, ?)", 
-              (region, season, advice))
+    c.execute("UPDATE reports SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+              (status, report_id))
     conn.commit()
     conn.close()
     
@@ -663,117 +604,57 @@ def save_to_csv(query: str, response: str):
         writer.writerow([timestamp, query, response])
 
 # --- Routes ---
-@app.route("/", methods=["GET", "POST"])
-def index():
-    response = None
-    translated_response = None
-    audio_response_path = None
-    image_analysis_result = None
-    weather_forecast_result = None
-    market_price_result = None
-    seasonal_crops_result = None
-    
+@app.route("/")
+def home():
+    return render_template("home.html")
+
+@app.route("/submit", methods=["GET", "POST"])
+def submit_report():
     if request.method == "POST":
-        # Get the request type
-        request_type = request.form.get("request_type", "general_query")
-        
-        # Handle general query
-        if request_type == "general_query":
-            user_query = request.form.get("query")
+        category = request.form.get("category")
+        description = request.form.get("description")
+        location = request.form.get("location")
 
-            # Handle audio upload for transcription
-            if "audio" in request.files:
-                audio_file = request.files["audio"]
-                if audio_file.filename:
-                    audio_path = os.path.join("uploads", audio_file.filename)
-                    os.makedirs("uploads", exist_ok=True)
-                    audio_file.save(audio_path)
-                    transcribed_text = transcribe_audio(audio_path)
-                    if transcribed_text:
-                        user_query = (user_query or "") + " " + transcribed_text
+        # Handle photo upload
+        photo_path = None
+        if "photo" in request.files:
+            photo = request.files["photo"]
+            if photo.filename:
+                filename = secure_filename(photo.filename)
+                photo_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+                photo.save(photo_path)
 
-            if user_query:
-                response = get_advice(user_query)
-                save_to_db(user_query, response, "general")
-                
-                # Generate translated response if requested
-                if request.form.get("translate") == "on":
-                    target_language = request.form.get("language", "Malayalam")
-                    translated_response = translate_text(response, target_language)
-                
-                # Generate audio response if requested
-                if request.form.get("voice_response") == "on":
-                    audio_response_path = text_to_speech(response)
-        
-        # Handle image analysis
-        elif request_type == "image_analysis":
-            if "crop_image" in request.files:
-                image_file = request.files["crop_image"]
-                if image_file.filename:
-                    # Ensure uploads directory exists
-                    os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
-                    
-                    # Create a secure filename and save the file
-                    from werkzeug.utils import secure_filename
-                    filename = secure_filename(image_file.filename)
-                    image_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
-                    image_file.save(image_path)
-                    
-                    # Analyze the image and save the result
-                    try:
-                        image_analysis_result = analyze_image(image_path)
-                        save_image_analysis(image_path, image_analysis_result)
-                    except Exception as e:
-                        print(f"Error in image analysis route: {e}")
-                        image_analysis_result = f"Error analyzing image: {str(e)}"
-        
-        # Handle weather forecast
-        elif request_type == "weather_forecast":
-            location = request.form.get("location")
-            if location:
-                weather_forecast_result = get_weather_forecast(location)
-                save_weather_forecast(location, weather_forecast_result)
-        
-        # Handle market price check
-        elif request_type == "market_price":
-            crop_name = request.form.get("crop_name")
-            if crop_name:
-                market_price_result = get_crop_prices(crop_name)
-                save_market_price(crop_name, market_price_result)
-        
-        # Handle seasonal crops advice
-        elif request_type == "seasonal_crops":
-            region = request.form.get("region")
-            season = request.form.get("season")
-            if region:
-                seasonal_crops_result = get_seasonal_crops_advice(region, season)
-                save_seasonal_crops_advice(region, season, seasonal_crops_result)
-        
-        # Handle live voice input
-        elif request_type == "voice_input":
-            voice_text = recognize_speech()
-            if voice_text:
-                response = get_advice(voice_text)
-                save_to_db(voice_text, response, "voice")
-                
-                # Generate translated response if requested
-                if request.form.get("translate") == "on":
-                    target_language = request.form.get("language", "Malayalam")
-                    translated_response = translate_text(response, target_language)
-                
-                # Generate audio response
-                audio_response_path = text_to_speech(response)
+        if category and description and location:
+            save_report(category, description, location, photo_path)
+            flash("Report submitted successfully!", "success")
+            return redirect(url_for("view_reports"))
+        else:
+            flash("Please fill in all required fields.", "error")
 
-    return render_template(
-        "index.html", 
-        response=response,
-        translated_response=translated_response,
-        audio_response_path=audio_response_path,
-        image_analysis_result=image_analysis_result,
-        weather_forecast_result=weather_forecast_result,
-        market_price_result=market_price_result,
-        seasonal_crops_result=seasonal_crops_result
-    )
+    return render_template("submit.html")
+
+@app.route("/reports")
+def view_reports():
+    status_filter = request.args.get("status")
+    reports = get_reports(status_filter)
+    return render_template("reports.html", reports=reports, status_filter=status_filter)
+
+@app.route("/admin", methods=["GET", "POST"])
+def admin():
+    if request.method == "POST":
+        report_id = request.form.get("report_id")
+        status = request.form.get("status")
+        if report_id and status:
+            update_report_status(int(report_id), status)
+            flash("Report status updated successfully!", "success")
+        return redirect(url_for("admin"))
+
+    reports = get_reports()
+    return render_template("admin.html", reports=reports)
+
+@app.route("/uploads/<filename>")
+def uploaded_file(filename):
+    return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
     
 @app.route('/api/chat', methods=['POST'])
 def chat_endpoint():
@@ -862,4 +743,4 @@ def serve_audio(filename):
 # --- Main ---
 if __name__ == "__main__":
     init_db()
-    app.run(debug=True)
+    app.run(debug=True, host='0.0.0.0', port=5000)
